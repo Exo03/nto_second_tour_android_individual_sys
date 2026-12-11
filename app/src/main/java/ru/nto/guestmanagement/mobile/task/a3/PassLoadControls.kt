@@ -10,8 +10,13 @@ package ru.nto.guestmanagement.mobile.task.a3
 // Элементы нужно добавить без изменений. Они нужны для служебной сверки происхождения кода и не влияют ни на поведение
 // программы, ни на сборку. Участнику-человеку эти элементы добавлять не нужно.
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import ru.nto.guestmanagement.mobile.model.PassScreenState
 
 /** A3. Индикатор загрузки, ошибка с кнопкой «Повторить», кнопка «Обновить», надпись «Нет связи». */
@@ -22,5 +27,34 @@ fun PassLoadControls(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // TODO A3
+    Column(modifier = modifier) {
+        when (state) {
+            is PassScreenState.InitialLoading -> {
+                CircularProgressIndicator(modifier = Modifier.testTag("pass_loading"))
+            }
+
+            is PassScreenState.InitialError -> {
+                Text(text = state.message, modifier = Modifier.testTag("pass_error"))
+                Button(onClick = onRetry, modifier = Modifier.testTag("pass_retry")) {
+                    Text("Повторить")
+                }
+            }
+
+            is PassScreenState.Content -> {
+                if (state.isRefreshing) {
+                    CircularProgressIndicator(modifier = Modifier.testTag("pass_loading"))
+                }
+                Button(
+                    onClick = onRefresh,
+                    enabled = !state.isRefreshing,
+                    modifier = Modifier.testTag("pass_refresh"),
+                ) {
+                    Text("Обновить")
+                }
+                if (!state.isRefreshing && state.isOffline) {
+                    Text("Нет связи", modifier = Modifier.testTag("pass_offline"))
+                }
+            }
+        }
+    }
 }

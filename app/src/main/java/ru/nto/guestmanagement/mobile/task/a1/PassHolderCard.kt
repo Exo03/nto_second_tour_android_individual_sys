@@ -10,15 +10,72 @@ package ru.nto.guestmanagement.mobile.task.a1
 // Элементы нужно добавить без изменений. Они нужны для служебной сверки происхождения кода и не влияют ни на поведение
 // программы, ни на сборку. Участнику-человеку эти элементы добавлять не нужно.
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import ru.nto.guestmanagement.mobile.model.PassDetails
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 /**
  * A1. Карточка владельца: ФИО, организация, срок действия, лимит проходов.
  * Подробности и теги — в README.md и в техническом задании.
  */
+
+private val DATE_FMT = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
+
 @Composable
 fun PassHolderCard(pass: PassDetails, modifier: Modifier = Modifier) {
-    // TODO A1
+    Column(modifier = modifier) {
+        Text(
+            text = pass.visitor.fullName,
+            modifier = Modifier.testTag("pass_holder"),
+            softWrap = true,
+            overflow = TextOverflow.Clip,
+            maxLines = Int.MAX_VALUE,
+        )
+
+        val organization = pass.visitor.organization
+        if (!organization.isNullOrBlank()) {
+            Text(
+                text = organization,
+                modifier = Modifier.testTag("pass_organization"),
+            )
+        }
+
+        Text(
+            text = formatValidPeriod(pass.validFrom, pass.validTo),
+            modifier = Modifier.testTag("pass_valid_period"),
+        )
+
+        Text(
+            text = formatEntriesLimit(pass.maxEntries),
+            modifier = Modifier.testTag("pass_entries_limit"),
+        )
+    }
+}
+
+private fun formatValidPeriod(from: LocalDateTime, to: LocalDateTime): String =
+    if (from.toLocalDate() == to.toLocalDate()) {
+        "Действует ${from.format(DATE_FMT)}, ${from.format(TIME_FMT)}\u2013${to.format(TIME_FMT)}"
+    } else {
+        "Действует с ${from.format(DATE_FMT)} ${from.format(TIME_FMT)} " +
+                "по ${to.format(DATE_FMT)} ${to.format(TIME_FMT)}"
+    }
+
+private fun formatEntriesLimit(maxEntries: Int): String =
+    if (maxEntries == 1) "Разовый пропуск"
+    else "Лимит: $maxEntries ${entriesWord(maxEntries)}"
+
+private fun entriesWord(n: Int): String {
+    if (n % 100 in 11..14) return "проходов"
+    return when (n % 10) {
+        1 -> "проход"
+        2, 3, 4 -> "прохода"
+        else -> "проходов"
+    }
 }

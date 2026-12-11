@@ -13,6 +13,8 @@ package ru.nto.guestmanagement.mobile.task.a3
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import ru.nto.guestmanagement.mobile.data.PassRepository
 import ru.nto.guestmanagement.mobile.model.PassScreenState
 
@@ -21,17 +23,54 @@ class PassLoadController(
     private val repository: PassRepository,
     private val scope: CoroutineScope,
 ) {
-    val state: StateFlow<PassScreenState> = MutableStateFlow(PassScreenState.InitialLoading)
+    private val _state = MutableStateFlow<PassScreenState>(PassScreenState.InitialLoading)
+    val state: StateFlow<PassScreenState> = _state.asStateFlow()
+
+    private var started = false
+    private var inFlight = false
 
     fun start() {
-        // TODO A3
-    }
-
-    fun refresh() {
-        // TODO A3
+        if (started || inFlight) return
+        started = true
+        load(previousContent = null)
     }
 
     fun retry() {
-        // TODO A3
+        if (inFlight || _state.value !is PassScreenState.InitialError) return
+        _state.value = PassScreenState.InitialLoading
+        load(previousContent = null)
+    }
+
+    fun refresh() {
+        if (inFlight) return
+        val current = _state.value as? PassScreenState.Content ?: return
+        _state.value = current.copy(isRefreshing = true)
+        load(previousContent = current)
+    }
+
+    private fun load(previousContent: PassScreenState.Content?) {
+        inFlight = true
+        scope.launch {
+            try {
+                val result = repository.load()
+                _state.value = result.fold(
+                    onSuccess = { data ->
+                        PassScreenState.Content(data, isRefreshing = false, isOffline = false)
+                    },
+                    onFailure = { error ->
+                        if (previousContent != null) {
+                            previousContent.copy(isRefreshing = false, isOffline = true)
+                        } else {
+                            PassScreenState.InitialError(
+                                error.message?.takeIf { it.isNotBlank() }
+                                    ?: "Не удалось загрузить пропуск"
+                            )
+                        }
+                    },
+                )
+            } finally {
+                inFlight = false
+            }
+        }
     }
 }
